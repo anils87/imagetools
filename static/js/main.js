@@ -10,6 +10,16 @@ const autoOrientInput = document.getElementById("auto-orient");
 const presetButtons = document.querySelectorAll(".preset-btn");
 const settingsSummary = document.getElementById("settings-summary");
 
+const brightnessInput = document.getElementById("brightness");
+const brightnessValue = document.getElementById("brightness-value");
+const contrastInput = document.getElementById("contrast");
+const contrastValue = document.getElementById("contrast-value");
+const sharpenInput = document.getElementById("sharpen");
+const sharpenValue = document.getElementById("sharpen-value");
+const blurInput = document.getElementById("blur");
+const blurValue = document.getElementById("blur-value");
+const resetAdjustmentsBtn = document.getElementById("reset-adjustments");
+
 const statusPanel = document.getElementById("status-panel");
 const errorBanner = document.getElementById("error-banner");
 const replaceHint = document.getElementById("dropzone-replace-hint");
@@ -59,6 +69,38 @@ qualityInput.addEventListener("input", () => {
 [formatSelect, maxWidthInput, stripMetadataInput, autoOrientInput].forEach((el) => {
   el.addEventListener("input", updateSummary);
   el.addEventListener("change", updateSummary);
+});
+
+brightnessInput.addEventListener("input", () => {
+  brightnessValue.textContent = `${brightnessInput.value}%`;
+  updateSummary();
+});
+
+contrastInput.addEventListener("input", () => {
+  contrastValue.textContent = `${contrastInput.value}%`;
+  updateSummary();
+});
+
+sharpenInput.addEventListener("input", () => {
+  sharpenValue.textContent = sharpenInput.value;
+  updateSummary();
+});
+
+blurInput.addEventListener("input", () => {
+  blurValue.textContent = blurInput.value;
+  updateSummary();
+});
+
+resetAdjustmentsBtn.addEventListener("click", () => {
+  brightnessInput.value = 100;
+  contrastInput.value = 100;
+  sharpenInput.value = 0;
+  blurInput.value = 0;
+  brightnessValue.textContent = "100%";
+  contrastValue.textContent = "100%";
+  sharpenValue.textContent = "0";
+  blurValue.textContent = "0";
+  updateSummary();
 });
 
 dropzone.addEventListener("click", () => fileInput.click());
@@ -123,6 +165,10 @@ optimizeBtn.addEventListener("click", async () => {
   formData.append("max_width", maxWidthInput.value);
   formData.append("strip_metadata", stripMetadataInput.checked);
   formData.append("auto_orient", autoOrientInput.checked);
+  formData.append("brightness", brightnessInput.value);
+  formData.append("contrast", contrastInput.value);
+  formData.append("sharpen", sharpenInput.value);
+  formData.append("blur", blurInput.value);
 
   try {
     const response = await fetch("/api/optimize", {
@@ -181,6 +227,17 @@ function updateSummary() {
   );
   parts.push(stripsMeta ? "EXIF metadata will be stripped." : "EXIF metadata will be preserved.");
   parts.push(autoOrient ? "Rotation will be auto-corrected from EXIF." : "Rotation will not be auto-corrected.");
+
+  const adjustments = [];
+  if (brightnessInput.value !== "100") adjustments.push(`brightness ${brightnessInput.value}%`);
+  if (contrastInput.value !== "100") adjustments.push(`contrast ${contrastInput.value}%`);
+  if (sharpenInput.value !== "0") adjustments.push(`sharpen ${sharpenInput.value}`);
+  if (blurInput.value !== "0") adjustments.push(`blur ${blurInput.value}`);
+  parts.push(
+    adjustments.length
+      ? `Adjustments: <strong>${adjustments.join(", ")}</strong>.`
+      : "No brightness/contrast/sharpen/blur adjustments applied."
+  );
 
   settingsSummary.innerHTML = parts.join(" ");
 }

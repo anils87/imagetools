@@ -9,7 +9,7 @@ import cv2  # noqa: F401 - reserved for future OpenCV-based image features
 from flask import Flask, render_template, request, jsonify, send_file, url_for
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-from PIL import Image, ImageOps
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 from werkzeug.utils import secure_filename
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -68,6 +68,13 @@ def allowed_file(filename: str) -> bool:
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
 
+def parse_float(value, default, min_value, max_value):
+    try:
+        return max(min_value, min(max_value, float(value)))
+    except (TypeError, ValueError):
+        return default
+
+
 def human_size(num_bytes: int) -> str:
     size = float(num_bytes)
     for unit in ("B", "KB", "MB", "GB"):
@@ -101,6 +108,11 @@ def optimize():
     strip_metadata = request.form.get("strip_metadata", "true") == "true"
     auto_orient = request.form.get("auto_orient", "true") == "true"
 
+    brightness = parse_float(request.form.get("brightness"), 100, 0, 200)
+    contrast = parse_float(request.form.get("contrast"), 100, 0, 200)
+    sharpen = parse_float(request.form.get("sharpen"), 0, 0, 100)
+    blur = parse_float(request.form.get("blur"), 0, 0, 10)
+
     try:
         quality = max(1, min(100, int(quality)))
     except ValueError:
@@ -122,6 +134,9 @@ def optimize():
     if auto_orient:
         img = ImageOps.exif_transpose(img)
 
+    if img.mode == "P":
+        img = img.convert("RGBA" if "transparency" in img.info else "RGB")
+
     # Resize if a max width was given and the image exceeds it
     if max_width:
         try:
@@ -132,6 +147,16 @@ def optimize():
                 img = img.resize((max_width_int, new_height), Image.LANCZOS)
         except ValueError:
             pass
+
+    # Tonal / detail adjustments
+    if brightness != 100:
+        img = ImageEnhance.Brightness(img).enhance(brightness / 100)
+    if contrast != 100:
+        img = ImageEnhance.Contrast(img).enhance(contrast / 100)
+    if blur > 0:
+        img = img.filter(ImageFilter.GaussianBlur(radius=blur))
+    if sharpen > 0:
+        img = img.filter(ImageFilter.UnsharpMask(radius=2, percent=int(sharpen * 3), threshold=3))
 
     # Determine target format
     if output_format == "auto":
